@@ -33,6 +33,19 @@
 		<netty.version>4.2.15.Final</netty.version>
 		<postgresql.version>42.7.12</postgresql.version>
 		<tomcat.version>11.0.22</tomcat.version>
+		<!-- Test hạ tầng -->
+		<jacoco.version>0.8.13</jacoco.version>
+		<!-- ⚠️ Boot 4 KHÔNG quản version của Testcontainers/REST Assured trong parent BOM
+		     (khác Boot 3) — phải khai báo thủ công. 1.21.4 = bản 1.x cuối (ổn định với
+		     spring-boot-testcontainers); 5.5.7 = bản 5.x cuối của REST Assured. -->
+		<testcontainers.version>1.21.4</testcontainers.version>
+		<rest-assured.version>5.5.7</rest-assured.version>
+		<!-- -DskipUTs=true : bỏ qua unit/slice test (Surefire) nhưng vẫn chạy *IT (Failsafe) -->
+		<skipUTs>false</skipUTs>
+		<!-- Bật gate coverage: mvn verify -Djacoco.check.enabled=true -->
+		<jacoco.check.enabled>false</jacoco.check.enabled>
+		<jacoco.min.line>0.60</jacoco.min.line>
+		<jacoco.min.branch>0.55</jacoco.min.branch>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -216,6 +229,13 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
+		<!-- Boot 4: FlywayAutoConfiguration nằm trong module spring-boot-flyway (đi kèm starter).
+		     Thiếu starter này thì spring.flyway.enabled=true vô hiệu — V1–V11 không bao giờ chạy
+		     và các *IT (ddl-auto=validate + Testcontainers) sẽ không có schema. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
@@ -297,10 +317,115 @@
 			<artifactId>spring-boot-starter-websocket-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- ===== Test tầng INTEGRATION: Testcontainers (PostgreSQL + Redis thật, chạy Flyway V1–V11) ===== -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>${testcontainers.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>postgresql</artifactId>
+			<version>${testcontainers.version}</version>
+			<scope>test</scope>
+		</dependency>
+
+		<!-- ===== Test tầng E2E: REST Assured ===== -->
+		<dependency>
+			<groupId>io.rest-assured</groupId>
+			<artifactId>rest-assured</artifactId>
+			<version>${rest-assured.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
 		<plugins>
+			<!-- Cho phép -DskipUTs=true bỏ qua unit/slice khi chạy verify -Pintegration -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<skipTests>${skipUTs}</skipTests>
+				</configuration>
+			</plugin>
+			<!-- JaCoCo: luôn đo coverage; gate (check) chỉ bật khi -Djacoco.check.enabled=true -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals><goal>prepare-agent</goal></goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals><goal>report</goal></goals>
+					</execution>
+					<execution>
+						<id>check</id>
+						<phase>verify</phase>
+						<goals><goal>check</goal></goals>
+						<configuration>
+							<skip>${jacoco.check.enabled}</skip>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${jacoco.min.line}</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${jacoco.min.branch}</minimum>
+										</limit>
+									</limits>
+								</rule>
+								<!-- Gate riêng 80% cho package tiền/xác thực -->
+								<rule>
+									<element>PACKAGE</element>
+									<includes>
+										<include>com.example.KendyDigital.service.wallet</include>
+										<include>com.example.KendyDigital.service.wallet.impl</include>
+										<include>com.example.KendyDigital.service.checkout</include>
+										<include>com.example.KendyDigital.service.checkout.impl</include>
+										<include>com.example.KendyDigital.service.deposit</include>
+										<include>com.example.KendyDigital.service.deposit.impl</include>
+										<include>com.example.KendyDigital.service.auth</include>
+										<include>com.example.KendyDigital.service.auth.impl</include>
+									</includes>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.80</minimum>
+										</limit>
+									</limits>
+				</rule>
+								</rules>
+							<excludes>
+								<exclude>**/config/**</exclude>
+								<exclude>**/dto/**</exclude>
+								<exclude>**/model/**</exclude>
+								<exclude>**/*Application*</exclude>
+								<exclude>**/springdoc/**</exclude>
+							</excludes>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
@@ -353,5 +478,61 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- mvn verify -Pintegration : chạy *IT trên Testcontainers (cần Docker — Jenkins/local có Docker) -->
+		<profile>
+			<id>integration</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/*IT.java</include>
+							</includes>
+							<groups>integration</groups>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<!-- mvn verify -Pe2e : chạy *E2E bằng REST Assured, trỏ tới server có sẵn qua E2E_BASE_URL -->
+		<profile>
+			<id>e2e</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/*E2E.java</include>
+							</includes>
+							<groups>e2e</groups>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

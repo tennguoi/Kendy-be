@@ -1,4 +1,4 @@
-package com.example.KendyDigital;
+﻿package com.example.KendyDigital.integration;
 
 import com.example.KendyDigital.dto.auth.request.AuthRegisterRequest;
 import com.example.KendyDigital.dto.catalog.request.CreateServiceCategoryRequest;
@@ -43,8 +43,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -61,9 +59,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
-@ActiveProfiles("test")
-class OrderRaceConditionIntegrationTest {
+/**
+ * Race condition trên hạ tầng thật: PostgreSQL 17 + Redis 7 (Testcontainers, Flyway V1–V11)
+ * qua {@link AbstractIntegrationIT}. Logic test giữ nguyên như bản cũ.
+ */
+class OrderRaceConditionIT extends AbstractIntegrationIT {
 
     @Autowired private OrderService orderService;
     @Autowired private CheckoutService checkoutService;
@@ -88,22 +88,25 @@ class OrderRaceConditionIntegrationTest {
     private Long stockServiceId;
     private UUID stockServicePublicId;
     private static final AtomicInteger counter = new AtomicInteger(0);
+    /** PostgreSQL container được withReuse(true) nên DB dùng chung giữa các lần chạy —
+     *  mọi giá trị có UNIQUE constraint (email, slug, coupon code, reference code) phải cộng salt theo lần chạy. */
+    private static final String RUN_SALT = UUID.randomUUID().toString().substring(0, 8);
 
     @BeforeEach
     void setUp() {
         counter.incrementAndGet();
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(status -> {
-            buyer1 = createUser("buyer1_" + counter, "buyer1_" + counter + "@test.com");
-            buyer2 = createUser("buyer2_" + counter, "buyer2_" + counter + "@test.com");
-            buyer3 = createUser("buyer3_" + counter, "buyer3_" + counter + "@test.com");
-            adminUser = createAdmin("admin_" + counter, "admin_" + counter + "@test.com");
+            buyer1 = createUser("buyer1_" + counter, "buyer1_" + counter + "-" + RUN_SALT + "@test.com");
+            buyer2 = createUser("buyer2_" + counter, "buyer2_" + counter + "-" + RUN_SALT + "@test.com");
+            buyer3 = createUser("buyer3_" + counter, "buyer3_" + counter + "-" + RUN_SALT + "@test.com");
+            adminUser = createAdmin("admin_" + counter, "admin_" + counter + "-" + RUN_SALT + "@test.com");
 
-            var catReq = new CreateServiceCategoryRequest("Cat " + counter, "cat-" + counter, null, 0, null, null, null, null, null, null, null);
+            var catReq = new CreateServiceCategoryRequest("Cat " + counter, "cat-" + RUN_SALT + "-" + counter, null, 0, null, null, null, null, null, null, null);
             var cat = categoryService.create(adminUser.getId(), catReq);
 
             var svcReq = new CreateServiceRequest(
-                    "Svc " + counter, "svc-" + counter,
+                    "Svc " + counter, "svc-" + RUN_SALT + "-" + counter,
                     "Short", "Full",
                     BigDecimal.valueOf(100_000), "100.000đ", BigDecimal.valueOf(50_000),
                     ServiceType.ACCOUNT_STOCK, null, null, ServiceStatus.ACTIVE, ServiceStockStatus.AVAILABLE,
@@ -306,7 +309,7 @@ class OrderRaceConditionIntegrationTest {
     @DisplayName("Wallet purchase applies coupon discount and enforces per-user limit")
     void walletPurchase_withCoupon_appliesDiscountAndUserLimit() {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        String couponCode = "SAVE10-" + counter.get();
+        String couponCode = "SAVE10-" + RUN_SALT + "-" + counter.get();
 
         tx.executeWithoutResult(s -> couponService.create(adminUser.getId(), new UpsertCouponRequest(
                 couponCode,
@@ -340,13 +343,13 @@ class OrderRaceConditionIntegrationTest {
     @DisplayName("Concurrent purchase with limited coupon: at most usageLimit purchases with coupon should succeed")
     void concurrentPurchase_limitedCoupon_onlyUsageLimitSucceeds() throws Exception {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        String couponCode = "FLASH-" + counter.incrementAndGet();
+        String couponCode = "FLASH-" + RUN_SALT + "-" + counter.incrementAndGet();
 
         UUID manualServiceId = tx.execute(s -> {
-            var catReq = new CreateServiceCategoryRequest("CatCoupon " + counter.get(), "cat-coupon-" + counter.get(), null, 0, null, null, null, null, null, null, null);
+            var catReq = new CreateServiceCategoryRequest("CatCoupon " + counter.get(), "cat-coupon-" + RUN_SALT + "-" + counter.get(), null, 0, null, null, null, null, null, null, null);
             var cat = categoryService.create(adminUser.getId(), catReq);
             var svcReq = new CreateServiceRequest(
-                    "Manual Svc " + counter.get(), "manual-svc-" + counter.get(),
+                    "Manual Svc " + counter.get(), "manual-svc-" + RUN_SALT + "-" + counter.get(),
                     "Short", "Full",
                     BigDecimal.valueOf(100_000), "100.000đ", BigDecimal.valueOf(50_000),
                     ServiceType.MANUAL, null, null, ServiceStatus.ACTIVE, ServiceStockStatus.AVAILABLE,
@@ -487,12 +490,14 @@ class OrderRaceConditionIntegrationTest {
 
     private UUID insertBankTransaction(String depositCode, BigDecimal amount, String referenceCode) {
         try {
+            // reference_code và sepay_id đều có UNIQUE constraint trên DB dùng chung nhiều lần chạy
+            String uniqueReference = referenceCode + "-" + RUN_SALT;
             Constructor<BankTransaction> constructor = BankTransaction.class.getDeclaredConstructor();
             constructor.setAccessible(true);
             BankTransaction transaction = constructor.newInstance();
             var sepayIdField = BankTransaction.class.getDeclaredField("sepayId");
             sepayIdField.setAccessible(true);
-            sepayIdField.set(transaction, Math.abs(referenceCode.hashCode()) + 10_000L);
+            sepayIdField.set(transaction, Math.abs(uniqueReference.hashCode()) + 10_000L);
             var gatewayField = BankTransaction.class.getDeclaredField("gateway");
             gatewayField.setAccessible(true);
             gatewayField.set(transaction, "MBBank");
@@ -522,7 +527,7 @@ class OrderRaceConditionIntegrationTest {
             contentField.set(transaction, "Thanh toan " + depositCode);
             var referenceCodeField = BankTransaction.class.getDeclaredField("referenceCode");
             referenceCodeField.setAccessible(true);
-            referenceCodeField.set(transaction, referenceCode);
+            referenceCodeField.set(transaction, uniqueReference);
             var statusField = BankTransaction.class.getDeclaredField("status");
             statusField.setAccessible(true);
             statusField.set(transaction, BankTransactionStatus.NEW);

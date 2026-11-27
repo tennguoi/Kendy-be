@@ -60,6 +60,9 @@ Deploy folder: ${env.APP_DIR}
       }
     }
 
+    // Tầng UNIT + SLICE: chạy trên MỌI agent (Unix/Windows), không cần Docker.
+    // Bật gate coverage (chặn build nếu dưới 60% line / 55% branch) sau khi đã chạy tay
+    // xác nhận coverage đạt mốc: thêm -Djacoco.check.enabled=true vào lệnh bên dưới.
     stage('Test') {
       steps {
         script {
@@ -75,6 +78,32 @@ Deploy folder: ${env.APP_DIR}
               @echo off
               call mvnw.cmd test -Dspring.profiles.active=test
             '''
+          }
+        }
+      }
+    }
+
+    // Tầng INTEGRATION: Testcontainers (PostgreSQL 17 + Redis 7 thật) + Flyway V1–V11.
+    // Chỉ chạy trên node Linux có Docker; máy Windows agent bỏ qua.
+    stage('Integration Tests') {
+      steps {
+        script {
+          if (isUnix()) {
+            sh '''
+              chmod +x mvnw
+
+              if ! docker info >/dev/null 2>&1; then
+                echo "⚠️ Docker không khả dụng — bỏ qua Integration Tests."
+                exit 0
+              fi
+
+              ./mvnw verify \
+                -Pintegration \
+                -DskipUTs \
+                -Dspring.profiles.active=integration
+            '''
+          } else {
+            echo 'ℹ️ Integration Tests chỉ chạy trên node Linux có Docker — bỏ qua trên agent Windows.'
           }
         }
       }
@@ -291,10 +320,78 @@ Deploy folder: ${env.APP_DIR}
         }
       }
     }
+
+    // Tầng E2E: REST Assured chạy HTTP THẬT vào server vừa deploy (staging).
+    // Cấu hình env trên Jenkins node/job: E2E_BASE_URL (mặc định http://localhost:8080),
+    // E2E_USER, E2E_PASS — dùng tài khoản TEST, TUYỆT ĐỐI không trỏ vào PROD
+    // (test đăng nhập thật và tạo dữ liệu: đơn, phiên checkout).
+    // Khi chưa set E2E_USER/E2E_PASS, cả class tự SKIP (assumption) — build vẫn xanh.
+    stage('E2E') {
+      steps {
+        script {
+          if (isUnix()) {
+            sh '''
+              chmod +x mvnw
+
+              ./mvnw verify \
+                -Pe2e \
+                -DskipUTs
+            '''
+          } else {
+            bat '''
+              @echo off
+              call mvnw.cmd verify -Pe2e -DskipUTs
+            '''
+          }
+        }
+      }
+    }
+
+    // Tầng PERFORMANCE: k6 smoke — chạy MỖI lần deploy (1 VU, 30s).
+    // FAIL build nếu p95 >= 300ms hoặc lỗi >= 1% (ngưỡng định nghĩa trong k6/smoke.js).
+    // Cần cài k6 trên agent: https://grafana.com/docs/k6/latest/set-up/install-k6/
+    // URL đích: env K6_BASE_URL (mặc định http://localhost:8080 — server vừa deploy trên cùng node).
+    stage('Performance (smoke)') {
+      steps {
+        script {
+          if (isUnix()) {
+            sh '''
+              if ! command -v k6 >/dev/null 2>&1; then
+                echo "⚠️ Cảnh báo: k6 chưa được cài đặt trên máy Jenkins."
+                echo "ℹ️ Bỏ qua smoke test để tiếp tục pipeline."
+                exit 0
+              fi
+
+              k6 run --env BASE_URL="${K6_BASE_URL:-http://localhost:8080}" k6/smoke.js
+            '''
+          } else {
+            bat '''
+              @echo off
+              where k6 >nul 2>&1
+              if errorlevel 1 (
+                echo [CANH BAO] k6 chua duoc cai dat tren may Jenkins.
+                echo [INFO] Bo qua smoke test de tiep tuc pipeline.
+                exit /b 0
+              )
+
+              if "%K6_BASE_URL%"=="" set "K6_BASE_URL=http://localhost:8080"
+              k6 run --env BASE_URL=%K6_BASE_URL% k6\smoke.js
+            '''
+          }
+        }
+      }
+    }
   }
 
   post {
     always {
+      // Tổng hợp kết quả test (Surefire + Failsafe) lên Jenkins — biểu đồ trend ở trang build.
+      // allowEmptyResults: Windows agent không chạy IT/E2E → không có failsafe-reports vẫn không fail.
+      junit(
+        allowEmptyResults: true,
+        testResults: 'target/surefire-reports/*.xml,target/failsafe-reports/*.xml'
+      )
+
       script {
         if (isUnix()) {
           sh(
