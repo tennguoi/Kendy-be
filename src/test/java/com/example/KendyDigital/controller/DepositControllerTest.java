@@ -307,7 +307,7 @@ class DepositControllerTest {
                     // then
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                    .andExpect(jsonPath("$.message").value("Deposit not found"));
+                    .andExpect(jsonPath("$.message").value("The requested resource was not found."));
         }
 
         @Test

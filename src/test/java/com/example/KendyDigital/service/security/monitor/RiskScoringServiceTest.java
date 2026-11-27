@@ -138,6 +138,7 @@ class RiskScoringServiceTest {
         @DisplayName("mặc định giảm 50%/giờ: 100 điểm sau 2 giờ còn 25, quá 24 giờ về 0")
         void decaysScore_byHalfEachHour_byDefault() {
             Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+            Instant t2 = t0.plus(2, ChronoUnit.HOURS);
             try (MockedStatic<Instant> time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
                 // given — cộng 100 điểm tại thời điểm t0
                 time.when(Instant::now).thenReturn(t0);
@@ -145,7 +146,7 @@ class RiskScoringServiceTest {
                 assertThat(riskScoringService.ipRisk(IP)).isEqualTo(100.0);
 
                 // when — sau 2 giờ (retention 0.5^2)
-                time.when(Instant::now).thenReturn(t0.plus(2, ChronoUnit.HOURS));
+                time.when(Instant::now).thenReturn(t2);
 
                 // then
                 assertThat(riskScoringService.ipRisk(IP)).isEqualTo(25.0);
@@ -156,13 +157,14 @@ class RiskScoringServiceTest {
         @DisplayName("điểm dưới 1 sau khi decay → coi như 0")
         void floorsNegligibleScore_atZero() {
             Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+            Instant t24 = t0.plus(24, ChronoUnit.HOURS);
             try (MockedStatic<Instant> time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
                 // given
                 time.when(Instant::now).thenReturn(t0);
                 riskScoringService.addIpRisk(IP, 100);
 
                 // when — sau 24 giờ: 100 * 0.5^24 < 1
-                time.when(Instant::now).thenReturn(t0.plus(24, ChronoUnit.HOURS));
+                time.when(Instant::now).thenReturn(t24);
 
                 // then
                 assertThat(riskScoringService.ipRisk(IP)).isZero();
@@ -173,6 +175,7 @@ class RiskScoringServiceTest {
         @DisplayName("riskDecayPercentPerHour = 100 → điểm không giảm")
         void keepsScore_whenDecayDisabled() {
             Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+            Instant t3 = t0.plus(3, ChronoUnit.HOURS);
             try (MockedStatic<Instant> time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
                 // given — cấu hình giữ 100% điểm mỗi giờ
                 properties.setRiskDecayPercentPerHour(100);
@@ -180,7 +183,7 @@ class RiskScoringServiceTest {
                 riskScoringService.addIpRisk(IP, 100);
 
                 // when — 3 giờ sau
-                time.when(Instant::now).thenReturn(t0.plus(3, ChronoUnit.HOURS));
+                time.when(Instant::now).thenReturn(t3);
 
                 // then
                 assertThat(riskScoringService.ipRisk(IP)).isEqualTo(100.0);

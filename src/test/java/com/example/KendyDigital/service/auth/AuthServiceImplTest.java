@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -93,6 +94,8 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         servletResponse = new MockHttpServletResponse();
+        Mockito.lenient().when(userAccountRepository.save(any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     private static String uniqueEmail() {
@@ -488,7 +491,7 @@ class AuthServiceImplTest {
             // then — backup code đã bị loại khỏi danh sách trước khi lưu
             assertThat(response.accessToken()).isEqualTo("token-backup");
             assertThat(user.getBackupCodes()).isEqualTo("ENC-1\nENC-3");
-            verify(userAccountRepository).save(user);
+            verify(userAccountRepository, times(2)).save(user);
         }
 
         @Test

@@ -433,7 +433,7 @@ class SePayWebhookServiceImplTest {
         void marksManualReview_whenDepositNotFound() {
             // given
             givenInsertCreatesTransaction();
-            given(depositRequestRepository.findByDepositCode(DEPOSIT_CODE)).willReturn(Optional.empty());
+            given(depositRequestRepository.findByDepositCodeForUpdate(DEPOSIT_CODE)).willReturn(Optional.empty());
 
             // when
             sePayWebhookService.process(payload("NAP TIEN " + DEPOSIT_CODE, PAYLOAD_AMOUNT, "IN"), "{}");
@@ -453,14 +453,14 @@ class SePayWebhookServiceImplTest {
                     .withStatus(DepositStatus.COMPLETED)
                     .build();
             givenInsertCreatesTransaction();
-            given(depositRequestRepository.findByDepositCode(DEPOSIT_CODE)).willReturn(Optional.of(completed));
+            given(depositRequestRepository.findByDepositCodeForUpdate(DEPOSIT_CODE)).willReturn(Optional.of(completed));
 
             // when
             sePayWebhookService.process(payload("NAP TIEN " + DEPOSIT_CODE, PAYLOAD_AMOUNT, "IN"), "{}");
 
             // then
-            verify(bankTransaction).manualReview("Deposit code not found in transfer content", null);
-            verify(depositRequestRepository, never()).findByDepositCodeForUpdate(any());
+            verify(bankTransaction).manualReview("Deposit request is not pending", completed);
+            verify(depositRequestRepository).findByDepositCodeForUpdate(DEPOSIT_CODE);
             verifyNoInteractions(walletLedgerService, checkoutService, auditService, userNotificationService);
         }
     }

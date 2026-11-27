@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -98,6 +99,7 @@ class CouponServiceImplTest {
     @BeforeEach
     void setUp() {
         service = aService("100000");
+        Mockito.lenient().when(couponRedisService.fastCheckAvailable(anyString(), any())).thenReturn(true);
     }
 
     // ---------- helpers ----------
@@ -125,6 +127,11 @@ class CouponServiceImplTest {
     /** Stub truy vấn service + coupon cho luồng validate. */
     private void givenCouponFound(Coupon coupon) {
         given(serviceItemRepository.findByPublicId(service.getPublicId())).willReturn(Optional.of(service));
+        given(couponRepository.findByCodeIgnoreCase(coupon.getCode())).willReturn(Optional.of(coupon));
+        given(couponRedisService.fastCheckAvailable(coupon.getCode(), USER_ID)).willReturn(true);
+    }
+
+    private void givenCouponAvailableForPurchase(Coupon coupon) {
         given(couponRepository.findByCodeIgnoreCase(coupon.getCode())).willReturn(Optional.of(coupon));
     }
 
@@ -160,6 +167,7 @@ class CouponServiceImplTest {
         @DisplayName("Redis fast-check báo hết hàng/hết lượt user → trả invalid, không truy vấn DB")
         void returnsInvalid_whenRedisFastCheckRejects() {
             // given
+            given(serviceItemRepository.findByPublicId(service.getPublicId())).willReturn(Optional.of(service));
             given(couponRedisService.fastCheckAvailable("TEST-1", USER_ID)).willReturn(false);
 
             // when
@@ -346,6 +354,7 @@ class CouponServiceImplTest {
         void computesPercentDiscountCorrectly(int percent, String orderAmount, String expectedDiscount) {
             // given
             Coupon coupon = CouponBuilder.aCoupon().withUniqueCode("TEST").percent(percent).build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
 
             // when
@@ -373,6 +382,7 @@ class CouponServiceImplTest {
                     .percent(percent)
                     .withMaxDiscount(maxDiscount)
                     .build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
 
             // when
@@ -392,6 +402,7 @@ class CouponServiceImplTest {
         void computesFixedDiscountCorrectly(long fixedValue, String orderAmount, String expectedDiscount) {
             // given
             Coupon coupon = CouponBuilder.aCoupon().withUniqueCode("TEST").fixed(fixedValue).build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
 
             // when
@@ -407,6 +418,7 @@ class CouponServiceImplTest {
         void throwsConflict_whenDiscountCoversEntireAmount() {
             // given — fixed 100.000 trên đơn 50.000: discount bị cắt về 50.000 → payable = 0
             Coupon coupon = CouponBuilder.aCoupon().withUniqueCode("TEST").fixed(100_000).build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
 
             // when/then
@@ -548,6 +560,7 @@ class CouponServiceImplTest {
             // given
             Coupon coupon = CouponBuilder.aCoupon().withUniqueCode("TEST")
                     .withUsageLimit(2).withPerUserLimit(1).build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
             given(couponRedisService.tryAcquire(coupon.getCode(), USER_ID, 2, 1, 2))
                     .willReturn(CouponRedisService.AcquireResult.SUCCESS);
@@ -569,6 +582,7 @@ class CouponServiceImplTest {
             // given
             Coupon coupon = CouponBuilder.aCoupon().withUniqueCode("TEST")
                     .withUsageLimit(2).withPerUserLimit(1).build();
+            givenCouponAvailableForPurchase(coupon);
             UserAccount user = aUser();
             given(couponRedisService.tryAcquire(any(), any(), any(), any(), anyInt())).willReturn(gateResult);
             String expectedMessage = gateResult == CouponRedisService.AcquireResult.OUT_OF_STOCK

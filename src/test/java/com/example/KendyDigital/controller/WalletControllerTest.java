@@ -121,8 +121,13 @@ class WalletControllerTest {
 
     private static WalletTransactionResponse transactionResponse(WalletTransactionType type,
             WalletTransactionDirection direction, String code) {
+        return transactionResponse(UUID.randomUUID(), type, direction, code);
+    }
+
+    private static WalletTransactionResponse transactionResponse(UUID transactionId,
+            WalletTransactionType type, WalletTransactionDirection direction, String code) {
         return new WalletTransactionResponse(
-                UUID.randomUUID(),
+                transactionId,
                 code,
                 type,
                 direction,
@@ -300,7 +305,7 @@ class WalletControllerTest {
             // given
             UUID transactionId = UUID.randomUUID();
             when(walletService.getTransaction(eq(USER_ID), eq(transactionId)))
-                    .thenReturn(transactionResponse(WalletTransactionType.PURCHASE,
+                    .thenReturn(transactionResponse(transactionId, WalletTransactionType.PURCHASE,
                             WalletTransactionDirection.DEBIT, "WT-" + UUID.randomUUID().toString().substring(0, 10)));
 
             // when
@@ -327,7 +332,7 @@ class WalletControllerTest {
                     // then
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                    .andExpect(jsonPath("$.message").value("Wallet transaction not found"));
+                    .andExpect(jsonPath("$.message").value("The requested resource was not found."));
         }
     }
 }

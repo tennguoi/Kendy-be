@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -78,8 +79,8 @@ class AdminWalletManagerServiceImplTest {
         admin = UserAccountBuilder.aUser().withId(ADMIN_ID).withRole(UserRole.ADMIN)
                 .withPasswordHash("encoded-password").build();
         target = UserAccountBuilder.aUser().withId(TARGET_ID).build();
-        given(userAccountRepository.findByPublicIdForUpdate(TARGET_PUBLIC_ID))
-                .willReturn(Optional.of(target));
+        Mockito.lenient().when(userAccountRepository.findByPublicIdForUpdate(TARGET_PUBLIC_ID))
+                .thenReturn(Optional.of(target));
     }
 
     private WalletTransaction ledgerResult(WalletTransactionDirection direction) {
@@ -203,6 +204,7 @@ class AdminWalletManagerServiceImplTest {
         @Test
         @DisplayName("CREDIT → ghi ledger với type ADMIN_ADJUST và reference ADMIN_WALLET_ADJUSTMENT")
         void creditsLedger_withAdminAdjustType() {
+            given(passwordEncoder.matches("admin-pass", "encoded-password")).willReturn(true);
             given(walletLedgerService.credit(eq(TARGET_ID), eq(new BigDecimal("1000.00")),
                     eq(WalletTransactionType.ADMIN_ADJUST), eq("ADMIN_WALLET_ADJUSTMENT"),
                     eq(TARGET_ID), eq("hoàn cred"), eq(ADMIN_ID)))
@@ -210,7 +212,7 @@ class AdminWalletManagerServiceImplTest {
 
             adminWalletManagerService.adjustWallet(ADMIN_ID, TARGET_PUBLIC_ID,
                     new AdminWalletAdjustmentRequest(WalletTransactionDirection.CREDIT,
-                            new BigDecimal("1000.00"), "hoàn cred", null));
+                            new BigDecimal("1000.00"), "hoàn cred", "admin-pass"));
 
             verify(walletLedgerService).credit(eq(TARGET_ID), eq(new BigDecimal("1000.00")),
                     eq(WalletTransactionType.ADMIN_ADJUST), eq("ADMIN_WALLET_ADJUSTMENT"),

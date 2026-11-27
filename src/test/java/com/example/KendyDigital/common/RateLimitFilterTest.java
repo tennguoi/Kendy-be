@@ -284,6 +284,7 @@ class RateLimitFilterTest {
             properties.setAuthPerMinute(2);
             stubTooManyRequestsMessage();
             Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+            Instant afterWindow = t0.plusSeconds(61);
             try (MockedStatic<Instant> time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
                 time.when(Instant::now).thenReturn(t0);
 
@@ -293,7 +294,7 @@ class RateLimitFilterTest {
                 assertThat(call("POST", LOGIN_PATH).response().getStatus()).isEqualTo(429);
 
                 // when — thời gian trôi qua 61 giây (vượt window 60s)
-                time.when(Instant::now).thenReturn(t0.plusSeconds(61));
+                time.when(Instant::now).thenReturn(afterWindow);
 
                 // then — window mới bắt đầu, request lại được cho qua
                 Call afterReset = call("POST", LOGIN_PATH);

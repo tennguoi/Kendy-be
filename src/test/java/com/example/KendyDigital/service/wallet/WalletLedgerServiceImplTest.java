@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -61,10 +62,10 @@ class WalletLedgerServiceImplTest {
     @BeforeEach
     void setUp() {
         user = UserAccountBuilder.aUser().withId(USER_ID).withBalance(100_000).build();
-        given(userAccountRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(user));
-        given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
-        given(codeGenerator.generate("WT", 12)).willReturn("WT000000000001");
-        given(walletTransactionRepository.existsByTransactionCode("WT000000000001")).willReturn(false);
+        Mockito.lenient().when(userAccountRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+        Mockito.lenient().when(walletTransactionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        Mockito.lenient().when(codeGenerator.generate("WT", 12)).thenReturn("WT000000000001");
+        Mockito.lenient().when(walletTransactionRepository.existsByTransactionCode("WT000000000001")).thenReturn(false);
     }
 
     @Nested

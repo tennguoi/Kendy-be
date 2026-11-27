@@ -120,11 +120,11 @@ class CheckoutControllerTest {
         return WebMvcSliceSupport.authenticatedUser(USER_ID, USER_EMAIL, UserRole.USER);
     }
 
-    private static CheckoutResponse checkoutResponse(String checkoutCode, CheckoutStatus status) {
+    private static CheckoutResponse checkoutResponse(String checkoutCode, CheckoutStatus status, UUID serviceId) {
         return new CheckoutResponse(
                 checkoutCode,
                 status,
-                UUID.randomUUID(),
+                serviceId,
                 "Boost Fanpage 1000",
                 new BigDecimal("250000.00"),
                 new BigDecimal("280000.00"),
@@ -134,6 +134,10 @@ class CheckoutControllerTest {
                 null,
                 null,
                 Instant.now());
+    }
+
+    private static CheckoutResponse checkoutResponse(String checkoutCode, CheckoutStatus status) {
+        return checkoutResponse(checkoutCode, status, UUID.randomUUID());
     }
 
     private static String validBody(UUID serviceId, String idempotencyKey) {
@@ -164,7 +168,7 @@ class CheckoutControllerTest {
             var serviceId = UUID.randomUUID();
             String checkoutCode = "CK-" + UUID.randomUUID();
             when(checkoutService.createServiceCheckout(eq(USER_ID), any()))
-                    .thenReturn(checkoutResponse(checkoutCode, CheckoutStatus.PENDING_PAYMENT));
+                    .thenReturn(checkoutResponse(checkoutCode, CheckoutStatus.PENDING_PAYMENT, serviceId));
 
             // when
             postCheckout(asUser(), validBody(serviceId, "IDE-" + UUID.randomUUID()))
@@ -311,7 +315,7 @@ class CheckoutControllerTest {
                     // then
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                    .andExpect(jsonPath("$.message").value("Checkout not found"));
+                    .andExpect(jsonPath("$.message").value("The requested resource was not found."));
         }
 
         @Test
