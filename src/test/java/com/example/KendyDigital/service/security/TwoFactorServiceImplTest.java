@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.security;
+package com.example.KendyDigital.service.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;

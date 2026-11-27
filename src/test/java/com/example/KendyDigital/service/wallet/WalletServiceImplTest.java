@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.wallet;
+package com.example.KendyDigital.service.wallet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

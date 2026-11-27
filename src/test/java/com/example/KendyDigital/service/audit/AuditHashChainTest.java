@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.audit;
+package com.example.KendyDigital.service.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

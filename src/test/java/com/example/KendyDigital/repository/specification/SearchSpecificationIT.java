@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.repository.specification;
+package com.example.KendyDigital.repository.specification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

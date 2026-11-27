@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.integration;
+package com.example.KendyDigital.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;

@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.product_inventory;
+package com.example.KendyDigital.service.product_inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.security.monitor;
+package com.example.KendyDigital.service.security.monitor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

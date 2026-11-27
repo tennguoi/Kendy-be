@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.controller;
+package com.example.KendyDigital.controller;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;

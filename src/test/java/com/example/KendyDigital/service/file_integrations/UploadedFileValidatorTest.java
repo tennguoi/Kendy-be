@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.file_integrations;
+package com.example.KendyDigital.service.file_integrations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

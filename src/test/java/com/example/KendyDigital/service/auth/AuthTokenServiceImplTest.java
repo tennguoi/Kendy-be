@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.auth;
+package com.example.KendyDigital.service.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;

@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.integration;
+package com.example.KendyDigital.integration;
 
 import com.example.KendyDigital.dto.auth.request.AuthRegisterRequest;
 import com.example.KendyDigital.dto.catalog.request.CreateServiceCategoryRequest;

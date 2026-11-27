@@ -1,4 +1,4 @@
-﻿package com.example.KendyDigital.service.file_integrations;
+package com.example.KendyDigital.service.file_integrations;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
