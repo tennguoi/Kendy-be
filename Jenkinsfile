@@ -375,7 +375,7 @@ Deploy folder: ${env.APP_DIR}
               )
 
               if "%K6_BASE_URL%"=="" set "K6_BASE_URL=http://localhost:8080"
-              k6 run --env BASE_URL=%K6_BASE_URL% k6\smoke.js
+              k6 run --env BASE_URL=%K6_BASE_URL% k6/smoke.js
             '''
           }
         }
