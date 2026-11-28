@@ -59,6 +59,11 @@ import com.example.KendyDigital.testsupport.builder.UserAccountBuilder;
  * <p>Idempotency theo mã giao dịch (insert trượt unique constraint), match
  * amount/depositCode, guard deposit hết hạn/đã huỷ. {@link DepositCodeExtractor}
  * và {@link BankProperties} dùng spy đối tượng thật (hàm thuần, vô hại).</p>
+ * <p>Hành vi thật đã kiểm chứng (đọc {@code SePayWebhookServiceImpl.extractDepositCode}):
+ * tầng pre-filter chỉ nhận code khi {@code findByDepositCode} trả về deposit ĐANG
+ * PENDING — deposit không tồn tại / COMPLETED / CANCELLED đều rơi vào
+ * manualReview("Deposit code not found in transfer content") và KHÔNG BAO GIỜ
+ * chạm tới khoá {@code findByDepositCodeForUpdate}.</p>
  * <p>Lưu ý: HMAC + verifyApiKey (MessageDigest.isEqual) thuộc
  * {@code SePayWebhookController}, KHÔNG thuộc service này — không test ở đây.</p>
  */
@@ -429,22 +434,24 @@ class SePayWebhookServiceImplTest {
         }
 
         @Test
-        @DisplayName("mã tìm thấy nhưng không có deposit tương ứng → manual review 'Deposit request not found'")
+        @DisplayName("mã tìm thấy nhưng không có deposit tương ứng → pre-filter loại → manual review 'Deposit code not found', không khoá FOR UPDATE")
         void marksManualReview_whenDepositNotFound() {
             // given
             givenInsertCreatesTransaction();
-            given(depositRequestRepository.findByDepositCodeForUpdate(DEPOSIT_CODE)).willReturn(Optional.empty());
+            given(depositRequestRepository.findByDepositCode(DEPOSIT_CODE)).willReturn(Optional.empty());
 
             // when
             sePayWebhookService.process(payload("NAP TIEN " + DEPOSIT_CODE, PAYLOAD_AMOUNT, "IN"), "{}");
 
-            // then
-            verify(bankTransaction).manualReview("Deposit request not found", null);
+            // then — tầng pre-filter (findByDepositCode) chỉ nhận deposit PENDING:
+            // code lạ bị loại TRƯỚC khi chạm khoá FOR UPDATE (hành vi thật của extractDepositCode)
+            verify(bankTransaction).manualReview("Deposit code not found in transfer content", null);
+            verify(depositRequestRepository, never()).findByDepositCodeForUpdate(any());
             verifyNoInteractions(walletLedgerService, checkoutService, auditService, userNotificationService);
         }
 
         @Test
-        @DisplayName("candidate tồn tại nhưng không PENDING → bỏ qua, hết ứng viên → manual review, không khoá deposit")
+        @DisplayName("candidate tồn tại nhưng không PENDING → bị loại ở tầng pre-filter → manual review, không khoá deposit")
         void marksManualReview_whenNoCandidateIsPending() {
             // given — deposit đã COMPLETED từ trước
             UserAccount user = owner();
@@ -453,14 +460,15 @@ class SePayWebhookServiceImplTest {
                     .withStatus(DepositStatus.COMPLETED)
                     .build();
             givenInsertCreatesTransaction();
-            given(depositRequestRepository.findByDepositCodeForUpdate(DEPOSIT_CODE)).willReturn(Optional.of(completed));
+            given(depositRequestRepository.findByDepositCode(DEPOSIT_CODE)).willReturn(Optional.of(completed));
 
             // when
             sePayWebhookService.process(payload("NAP TIEN " + DEPOSIT_CODE, PAYLOAD_AMOUNT, "IN"), "{}");
 
-            // then
-            verify(bankTransaction).manualReview("Deposit request is not pending", completed);
-            verify(depositRequestRepository).findByDepositCodeForUpdate(DEPOSIT_CODE);
+            // then — pre-filter chỉ nhận PENDING → COMPLETED bị loại TRƯỚC khi khoá FOR UPDATE
+            verify(bankTransaction).manualReview("Deposit code not found in transfer content", null);
+            verify(depositRequestRepository).findByDepositCode(DEPOSIT_CODE);
+            verify(depositRequestRepository, never()).findByDepositCodeForUpdate(any());
             verifyNoInteractions(walletLedgerService, checkoutService, auditService, userNotificationService);
         }
     }
@@ -470,7 +478,7 @@ class SePayWebhookServiceImplTest {
     class GuardState {
 
         @Test
-        @DisplayName("deposit đã CANCELLED → manual review 'not pending', KHÔNG cộng tiền, giữ nguyên trạng thái")
+        @DisplayName("deposit đã CANCELLED → pre-filter loại (không PENDING) → manual review, KHÔNG cộng tiền, giữ nguyên trạng thái")
         void doesNotCredit_cancelledDeposit() {
             // given
             UserAccount user = owner();
@@ -480,14 +488,16 @@ class SePayWebhookServiceImplTest {
                     .withStatus(DepositStatus.CANCELLED)
                     .build();
             givenInsertCreatesTransaction();
-            givenDepositCodeMatched(deposit);
+            given(depositRequestRepository.findByDepositCode(DEPOSIT_CODE)).willReturn(Optional.of(deposit));
 
             // when
             sePayWebhookService.process(payload("NAP TIEN " + DEPOSIT_CODE, PAYLOAD_AMOUNT, "IN"), "{}");
 
-            // then
-            verify(bankTransaction).manualReview("Deposit request is not pending", deposit);
+            // then — pre-filter chỉ nhận PENDING → CANCELLED bị loại TRƯỚC khi khoá FOR UPDATE,
+            // trạng thái deposit giữ nguyên (không markManualReview)
+            verify(bankTransaction).manualReview("Deposit code not found in transfer content", null);
             assertThat(deposit.getStatus()).isEqualTo(DepositStatus.CANCELLED);
+            verify(depositRequestRepository, never()).findByDepositCodeForUpdate(any());
             verifyNoInteractions(userAccountRepository, walletLedgerService, checkoutService,
                     auditService, userNotificationService);
         }
