@@ -28,6 +28,7 @@ import com.example.KendyDigital.model.wallet.WalletTransactionDirection;
 import com.example.KendyDigital.model.wallet.WalletTransactionType;
 import com.example.KendyDigital.security.CurrentUser;
 import com.example.KendyDigital.service.bank.AdminBankTxManagerService;
+import com.example.KendyDigital.service.bank.AdminBankTxQueryService;
 import com.example.KendyDigital.service.deposit.AdminDepositManagerService;
 import com.example.KendyDigital.service.analytics_finance.AdminFinanceReportService;
 import com.example.KendyDigital.service.analytics_finance.BalanceIntegrityService;
@@ -60,6 +61,7 @@ public class AdminFinanceController {
     private final AdminUserManagerService userManagerService;
     private final AdminDepositManagerService depositManagerService;
     private final AdminBankTxManagerService bankTxManagerService;
+    private final AdminBankTxQueryService bankTxQueryService;
     private final AdminWalletManagerService walletManagerService;
     private final AdminOrderManagerService orderManagerService;
     private final AdminFinanceReportService financeReportService;
@@ -69,6 +71,7 @@ public class AdminFinanceController {
             AdminUserManagerService userManagerService,
             AdminDepositManagerService depositManagerService,
             AdminBankTxManagerService bankTxManagerService,
+            AdminBankTxQueryService bankTxQueryService,
             AdminWalletManagerService walletManagerService,
             AdminOrderManagerService orderManagerService,
             AdminFinanceReportService financeReportService,
@@ -76,6 +79,7 @@ public class AdminFinanceController {
         this.userManagerService = userManagerService;
         this.depositManagerService = depositManagerService;
         this.bankTxManagerService = bankTxManagerService;
+        this.bankTxQueryService = bankTxQueryService;
         this.walletManagerService = walletManagerService;
         this.orderManagerService = orderManagerService;
         this.financeReportService = financeReportService;
@@ -187,7 +191,7 @@ public class AdminFinanceController {
             @RequestParam(required = false) String toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return bankTxManagerService.listBankTransactions(status, parseInstant(fromDate), parseInstant(toDate), page, size);
+        return bankTxQueryService.listBankTransactions(status, parseInstant(fromDate), parseInstant(toDate), page, size);
     }
 
     @GetMapping("/api/admin/bank-transactions/search")
@@ -198,30 +202,30 @@ public class AdminFinanceController {
             @RequestParam(required = false) String toDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return bankTxManagerService.searchBankTransactions(query, status, parseInstant(fromDate), parseInstant(toDate), page, size);
+        return bankTxQueryService.searchBankTransactions(query, status, parseInstant(fromDate), parseInstant(toDate), page, size);
     }
 
     @GetMapping("/api/admin/bank-transactions/{id}")
     public AdminBankTransactionResponse getBankTransaction(@PathVariable UUID id) {
-        return bankTxManagerService.getBankTransaction(id);
+        return bankTxQueryService.getBankTransaction(id);
     }
 
     @GetMapping("/api/admin/bank-transactions/manual-review")
     public List<AdminBankTransactionResponse> listManualReviewBankTransactions(
             @RequestParam(required = false) Integer limit) {
-        return bankTxManagerService.listBankTransactions(BankTransactionStatus.MANUAL_REVIEW, limit);
+        return bankTxQueryService.listBankTransactions(BankTransactionStatus.MANUAL_REVIEW, limit);
     }
 
     @GetMapping("/api/admin/bank-transactions/duplicate")
     public List<AdminBankTransactionResponse> listDuplicateBankTransactions(
             @RequestParam(required = false) Integer limit) {
-        return bankTxManagerService.listBankTransactions(BankTransactionStatus.DUPLICATE, limit);
+        return bankTxQueryService.listBankTransactions(BankTransactionStatus.DUPLICATE, limit);
     }
 
     @GetMapping("/api/admin/bank-transactions/ignored")
     public List<AdminBankTransactionResponse> listIgnoredBankTransactions(
             @RequestParam(required = false) Integer limit) {
-        return bankTxManagerService.listBankTransactions(BankTransactionStatus.IGNORED, limit);
+        return bankTxQueryService.listBankTransactions(BankTransactionStatus.IGNORED, limit);
     }
 
     @PostMapping("/api/admin/bank-transactions/{id}/manual-credit")
