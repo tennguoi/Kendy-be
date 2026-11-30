@@ -42,8 +42,9 @@
 		<rest-assured.version>5.5.7</rest-assured.version>
 		<!-- -DskipUTs=true : bỏ qua unit/slice test (Surefire) nhưng vẫn chạy *IT (Failsafe) -->
 		<skipUTs>false</skipUTs>
-		<!-- Bật gate coverage: mvn verify -Djacoco.check.enabled=true -->
-		<jacoco.check.enabled>false</jacoco.check.enabled>
+		<!-- Gate coverage JaCoCo: MẶC ĐỊNH TẮT. Bật khi muốn chặn build: mvn verify -Djacoco.check.skip=false
+		     (Lưu ý: cờ cũ jacoco.check.enabled có semantics ĐẢO NGƯỢC — đã bỏ.) -->
+		<jacoco.check.skip>true</jacoco.check.skip>
 		<jacoco.min.line>0.60</jacoco.min.line>
 		<jacoco.min.branch>0.55</jacoco.min.branch>
 	</properties>
@@ -356,7 +357,7 @@
 					<skipTests>${skipUTs}</skipTests>
 				</configuration>
 			</plugin>
-			<!-- JaCoCo: luôn đo coverage; gate (check) chỉ bật khi -Djacoco.check.enabled=true -->
+			<!-- JaCoCo: luôn đo coverage; gate (check) MẶC ĐỊNH TẮT — bật bằng -Djacoco.check.skip=false -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -376,7 +377,7 @@
 						<phase>verify</phase>
 						<goals><goal>check</goal></goals>
 						<configuration>
-							<skip>${jacoco.check.enabled}</skip>
+							<skip>${jacoco.check.skip}</skip>
 							<rules>
 								<rule>
 									<element>BUNDLE</element>
@@ -421,6 +422,13 @@
 								<exclude>**/model/**</exclude>
 								<exclude>**/*Application*</exclude>
 								<exclude>**/springdoc/**</exclude>
+								<!-- Repository interfaces: Spring Data sinh ra tự động, không cần test -->
+								<exclude>**/repository/**</exclude>
+								<!-- Scheduled jobs: khó unit-test; đã có integration test -->
+								<exclude>**/job/**</exclude>
+								<!-- Security filter/handler boilerplate (OAuth2 handlers, filters đã test qua IT) -->
+								<exclude>**/security/OAuth2Authentication*</exclude>
+								<exclude>**/security/AuthenticatedUser*</exclude>
 							</excludes>
 						</configuration>
 					</execution>

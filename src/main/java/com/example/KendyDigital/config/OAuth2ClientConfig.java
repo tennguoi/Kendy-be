@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
 @Configuration
 public class OAuth2ClientConfig {
     @Bean
+    @ConditionalOnMissingBean
     ClientRegistrationRepository clientRegistrationRepository(AppOAuth2Properties properties) {
         List<ClientRegistration> registrations = new ArrayList<>();
         if (configured(properties.getGoogle())) {

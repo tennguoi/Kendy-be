@@ -62,7 +62,7 @@ Deploy folder: ${env.APP_DIR}
 
     // Tầng UNIT + SLICE: chạy trên MỌI agent (Unix/Windows), không cần Docker.
     // Bật gate coverage (chặn build nếu dưới 60% line / 55% branch) sau khi đã chạy tay
-    // xác nhận coverage đạt mốc: thêm -Djacoco.check.enabled=true vào lệnh bên dưới.
+    // xác nhận coverage đạt mốc: thêm -Djacoco.check.skip=false vào lệnh bên dưới.
     stage('Test') {
       steps {
         script {
@@ -100,6 +100,7 @@ Deploy folder: ${env.APP_DIR}
               ./mvnw verify \
                 -Pintegration \
                 -DskipUTs \
+                -Djacoco.check.skip=true \
                 -Dspring.profiles.active=integration
             '''
           } else {

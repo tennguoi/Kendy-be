@@ -1,57 +1,42 @@
 package com.example.KendyDigital.service.analytics_finance.impl;
 
-import com.example.KendyDigital.service.analytics_finance.*;
-import com.example.KendyDigital.service.analytics_finance.export.ReportExportService;
-
 import com.example.KendyDigital.model.order.OrderStatus;
 import com.example.KendyDigital.model.user.UserStatus;
-import com.example.KendyDigital.repository.AuditLogRepository;
 import com.example.KendyDigital.repository.BankTransactionRepository;
 import com.example.KendyDigital.repository.OrderRepository;
 import com.example.KendyDigital.repository.TicketRepository;
 import com.example.KendyDigital.repository.UserAccountRepository;
 import com.example.KendyDigital.repository.WalletTransactionRepository;
-import java.time.Instant;
+import com.example.KendyDigital.service.analytics_finance.AdminDashboardAnalyticsService;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class AdminExportAnalyticsServiceImpl implements AdminExportAnalyticsService {
+public class AdminDashboardAnalyticsServiceImpl implements AdminDashboardAnalyticsService {
     private final UserAccountRepository userAccountRepository;
     private final OrderRepository orderRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final TicketRepository ticketRepository;
     private final BankTransactionRepository bankTransactionRepository;
-    private final AuditLogRepository auditLogRepository;
-    private final AdminFinanceReportService financeReportService;
-    private final ReportExportService reportExportService;
 
-    public AdminExportAnalyticsServiceImpl(UserAccountRepository userAccountRepository,
+    public AdminDashboardAnalyticsServiceImpl(UserAccountRepository userAccountRepository,
             OrderRepository orderRepository,
             WalletTransactionRepository walletTransactionRepository,
             TicketRepository ticketRepository,
-            BankTransactionRepository bankTransactionRepository,
-            AuditLogRepository auditLogRepository,
-            AdminFinanceReportService financeReportService,
-            ReportExportService reportExportService) {
+            BankTransactionRepository bankTransactionRepository) {
         this.userAccountRepository = userAccountRepository;
         this.orderRepository = orderRepository;
         this.walletTransactionRepository = walletTransactionRepository;
         this.ticketRepository = ticketRepository;
         this.bankTransactionRepository = bankTransactionRepository;
-        this.auditLogRepository = auditLogRepository;
-        this.financeReportService = financeReportService;
-        this.reportExportService = reportExportService;
     }
 
     @Transactional(readOnly = true)
@@ -73,8 +58,8 @@ public class AdminExportAnalyticsServiceImpl implements AdminExportAnalyticsServ
         int normalizedDays = days == null ? 14 : Math.max(1, Math.min(days, 90));
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate firstDay = today.minusDays(normalizedDays - 1L);
-        Instant from = firstDay.atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant to = today.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        java.time.Instant from = firstDay.atStartOfDay().toInstant(ZoneOffset.UTC);
+        java.time.Instant to = today.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
 
         Map<LocalDate, java.math.BigDecimal> depositsByDay = walletTransactionRepository.sumDepositsByDay(from, to)
                 .stream()
@@ -99,17 +84,6 @@ public class AdminExportAnalyticsServiceImpl implements AdminExportAnalyticsServ
             rows.add(row);
         }
         return rows;
-    }
-
-    private LocalDate toLocalDate(Object value) {
-        if (value instanceof java.sql.Date date) return date.toLocalDate();
-        if (value instanceof LocalDate date) return date;
-        return LocalDate.parse(String.valueOf(value));
-    }
-
-    private java.math.BigDecimal toBigDecimal(Object value) {
-        if (value instanceof java.math.BigDecimal decimal) return decimal;
-        return new java.math.BigDecimal(String.valueOf(value));
     }
 
     @Transactional(readOnly = true)
@@ -138,82 +112,19 @@ public class AdminExportAnalyticsServiceImpl implements AdminExportAnalyticsServ
                 .toList();
     }
 
-    @Transactional(readOnly = true)
-    public String exportRevenue() {
-        var report = financeReportService.getRevenueReport();
-        return reportExportService.exportRevenueCsv(report);
+    private LocalDate toLocalDate(Object value) {
+        if (value instanceof java.sql.Date date) return date.toLocalDate();
+        if (value instanceof LocalDate date) return date;
+        return LocalDate.parse(String.valueOf(value));
     }
 
-    @Transactional(readOnly = true)
-    public byte[] exportRevenueXlsx() {
-        var report = financeReportService.getRevenueReport();
-        return reportExportService.exportRevenueXlsx(report);
-    }
-
-    @Transactional(readOnly = true)
-    public String exportUsers() {
-        return reportExportService.exportUsersCsv(loadAll(userAccountRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] exportUsersXlsx() {
-        return reportExportService.exportUsersXlsx(loadAll(userAccountRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public String exportOrders() {
-        return reportExportService.exportOrdersCsv(loadAll(orderRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] exportOrdersXlsx() {
-        return reportExportService.exportOrdersXlsx(loadAll(orderRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public String exportBank() {
-        return reportExportService.exportBankTransactionsCsv(loadAll(bankTransactionRepository::findAllByOrderByReceivedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] exportBankXlsx() {
-        return reportExportService.exportBankTransactionsXlsx(loadAll(bankTransactionRepository::findAllByOrderByReceivedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public String exportTickets() {
-        return reportExportService.exportTicketsCsv(loadAll(ticketRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] exportTicketsXlsx() {
-        return reportExportService.exportTicketsXlsx(loadAll(ticketRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public String exportAudit() {
-        return reportExportService.exportAuditLogsCsv(loadAll(auditLogRepository::findAllByOrderByCreatedAtDesc));
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] exportAuditXlsx() {
-        return reportExportService.exportAuditLogsXlsx(loadAll(auditLogRepository::findAllByOrderByCreatedAtDesc));
+    private java.math.BigDecimal toBigDecimal(Object value) {
+        if (value instanceof java.math.BigDecimal decimal) return decimal;
+        return new java.math.BigDecimal(String.valueOf(value));
     }
 
     private PageRequest page(Integer limit) {
         int normalizedLimit = limit == null ? 100 : Math.max(1, Math.min(limit, 500));
         return PageRequest.of(0, normalizedLimit);
-    }
-
-    private <T> List<T> loadAll(Function<Pageable, List<T>> loader) {
-        final int batchSize = 500;
-        List<T> results = new ArrayList<>();
-        for (int pageNumber = 0; ; pageNumber++) {
-            List<T> batch = loader.apply(PageRequest.of(pageNumber, batchSize));
-            results.addAll(batch);
-            if (batch.size() < batchSize) {
-                return results;
-            }
-        }
     }
 }

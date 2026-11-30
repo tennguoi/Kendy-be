@@ -12,8 +12,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import java.io.IOException;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -41,8 +41,19 @@ public final class WebMvcSliceSupport {
     private WebMvcSliceSupport() {
     }
 
-    /** Cung cấp ClientRegistrationRepository tối thiểu cho chuỗi {@code oauth2Login} của SecurityConfig. */
-    @Configuration(proxyBeanMethods = false)
+    /**
+     * Cung cấp ClientRegistrationRepository tối thiểu cho chuỗi {@code oauth2Login} của SecurityConfig.
+     *
+     * <p>⚠️ BẮT BUỘC dùng {@code @TestConfiguration} (không phải {@code @Configuration}):
+     * {@code @TestConfiguration} mang {@code @TestComponent} nên bị LOẠI KHỎI component
+     * scan — chỉ có tác dụng khi slice test {@code @Import} tường minh. Nếu đổi lại
+     * {@code @Configuration} thường, {@code @SpringBootTest} quét package
+     * {@code com.example.KendyDigital.**} sẽ nhặt class này vào MỌI full context và
+     * bean {@code clientRegistrationRepository} xung đột với
+     * {@code OAuth2ClientConfig} → {@code BeanDefinitionOverrideException} → toàn bộ
+     * integration test chết (bug đã xảy ra thật trên Jenkins).</p>
+     */
+    @TestConfiguration(proxyBeanMethods = false)
     public static class OAuth2ClientTestConfig {
 
         @Bean

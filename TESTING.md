@@ -157,7 +157,7 @@ k6 run k6/smoke.js            # smoke — MỖI lần deploy, fail build nếu v
 ```
 
 **Coverage JaCoCo**: sau `mvn verify`, mở `target/site/jacoco/index.html`.
-Bật gate (chặn build nếu dưới ngưỡng): `mvn verify -Djacoco.check.enabled=true`.
+Bật gate (chặn build nếu dưới ngưỡng): `mvn verify -Djacoco.check.skip=false` (mặc định **tắt** — cờ cũ `jacoco.check.enabled` có semantics đảo ngược, đã bỏ).
 Mốc: BUNDLE 60% line / 55% branch; **package tiền (wallet, checkout, deposit, auth) gate riêng 80%**.
 
 **k6** (thư mục `be/k6/`):
