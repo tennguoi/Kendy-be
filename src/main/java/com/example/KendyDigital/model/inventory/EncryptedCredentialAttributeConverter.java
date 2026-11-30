@@ -112,52 +112,71 @@ public class EncryptedCredentialAttributeConverter implements AttributeConverter
      * @return The resolved encryption key bytes
      * @throws IllegalStateException if no valid key can be resolved
      */
-    private static byte[] resolveKey() {
-        // 1. System property (for test compatibility)
-        String configured = System.getProperty("credential.encryption.key");
 
-        boolean ignoreEnv = "true".equalsIgnoreCase(System.getProperty("credential.encryption.ignore-env"));
+private static byte[] resolveKey() {
 
-        // 2. Primary environment variable
-        if (!ignoreEnv && (configured == null || configured.isBlank())) {
-            configured = System.getenv("CREDENTIAL_ENCRYPTION_KEY");
-        }
+    // 1. Read system property
+    String configured = System.getProperty("credential.encryption.key");
 
-        // 3. Backward compatibility environment variable
-        if (!ignoreEnv && (configured == null || configured.isBlank())) {
-            configured = System.getenv("APP_CREDENTIAL_ENCRYPTION_KEY");
-        }
-
-        // 4. Development fallback: Only allow in explicit development environments
-        if (configured == null || configured.isBlank()) {
-            String activeProfiles = firstNonBlank(
-                    System.getProperty("spring.profiles.active"),
-                    System.getenv("SPRING_PROFILES_ACTIVE"));
-
-            boolean isDevelopment = activeProfiles != null &&
-                    (activeProfiles.contains("dev") ||
-                     activeProfiles.contains("local") ||
-                     activeProfiles.contains("test"));
-
-            if (isDevelopment) {
-                // Simple, clearly marked development key - NOT for production use
-                configured = "local-development-key-do-not-use-in-production";
-                LOG.warn("Using development fallback encryption key. DO NOT USE IN PRODUCTION.");
-            } else {
-                throw new IllegalStateException(
-                        "CREDENTIAL_ENCRYPTION_KEY environment variable or credential.encryption.key system property is required");
-            }
-        }
-
-        // Try to decode as Base64 first (for actual key material)
-        byte[] decoded = tryDecodeBase64(configured);
-        if (decoded != null && (decoded.length == 16 || decoded.length == 24 || decoded.length == 32)) {
-            return decoded;
-        }
-
-        // Otherwise derive key from string using SHA-256
-        return sha256(configured);
+    // 2. Read environment variable
+    if (configured == null || configured.isBlank()) {
+        configured = System.getenv("CREDENTIAL_ENCRYPTION_KEY");
     }
+
+    // 3. Backward compatibility
+    if (configured == null || configured.isBlank()) {
+        configured = System.getenv("APP_CREDENTIAL_ENCRYPTION_KEY");
+    }
+
+    // 4. Check configuration
+    if (configured == null || configured.isBlank()) {
+
+        String activeProfiles = firstNonBlank(
+                System.getProperty("spring.profiles.active"),
+                System.getenv("SPRING_PROFILES_ACTIVE")
+        );
+
+        boolean isDevelopment = activeProfiles != null &&
+                Arrays.stream(activeProfiles.split(","))
+                        .map(String::trim)
+                        .anyMatch(profile ->
+                                profile.equalsIgnoreCase("dev") ||
+                                profile.equalsIgnoreCase("local") ||
+                                profile.equalsIgnoreCase("test")
+                        );
+
+        if (!isDevelopment) {
+            throw new IllegalStateException(
+                    "Missing credential encryption key. " +
+                    "Configure CREDENTIAL_ENCRYPTION_KEY."
+            );
+        }
+
+        configured = "local-development-key-do-not-use-in-production";
+
+        LOG.warn("Using development encryption key. NEVER use in production.");
+    }
+
+    // 5. Decode Base64 key
+    byte[] decoded = tryDecodeBase64(configured);
+
+    if (decoded != null) {
+        if (decoded.length != 16 &&
+            decoded.length != 24 &&
+            decoded.length != 32) {
+
+            throw new IllegalStateException(
+                    "Invalid AES key length. Expected 16, 24 or 32 bytes."
+            );
+        }
+
+        return decoded;
+    }
+
+    // 6. Derive AES-256 key from configured secret
+    return sha256(configured);
+}
+
 
     private static byte[] tryDecodeBase64(String value) {
         try {
