@@ -168,7 +168,9 @@ class SePayWebhookIT extends AbstractIntegrationIT {
                     passwordEncoder.encode("Password123!"));
             user.setStatus(UserStatus.ACTIVE);
             user.setBalance(new BigDecimal("0.00"));
-            userAccountRepository.save(user);
+            // Phải dùng entity do save() trả về (đã có id) — DepositRequest.user không cascade,
+            // deposit tham chiếu user transient sẽ bị Hibernate từ chối (TransientPropertyValueException).
+            user = userAccountRepository.save(user);
 
             String depositCode = "KD" + UUID.randomUUID().toString()
                     .replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);

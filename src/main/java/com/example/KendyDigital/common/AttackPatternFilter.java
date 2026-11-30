@@ -9,6 +9,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.core.annotation.Order;
@@ -61,11 +63,21 @@ public class AttackPatternFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private static String decodeSafely(String query) {
+        try {
+            return URLDecoder.decode(query, StandardCharsets.UTF_8);
+        } catch (RuntimeException ignored) {
+            return query;
+        }
+    }
+
     private void inspect(HttpServletRequest request) {
         String ip = clientIpResolver.resolve(request);
         String path = request.getRequestURI();
         String query = request.getQueryString();
-        String target = (path + (query == null ? "" : "?" + query));
+        // Match trên query đã decode: client có thể gửi %27/%20 (single) hoặc double-encoded
+        // %2527/%2520 — regex chỉ hiểu dạng đã decode về mức 1. Decode sai format thì giữ raw.
+        String target = (path + (query == null ? "" : "?" + decodeSafely(query)));
         if (target.length() > MAX_INSPECT_LENGTH) {
             target = target.substring(0, MAX_INSPECT_LENGTH);
         }

@@ -309,7 +309,9 @@ class OrderRaceConditionIT extends AbstractIntegrationIT {
     @DisplayName("Wallet purchase applies coupon discount and enforces per-user limit")
     void walletPurchase_withCoupon_appliesDiscountAndUserLimit() {
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        String couponCode = "SAVE10-" + RUN_SALT + "-" + counter.get();
+        // App chuẩn hóa coupon code thành chữ HOA — tạo code HOA ngay từ đầu để assert khớp
+        // (RUN_SALT từ UUID là chữ thường).
+        String couponCode = ("SAVE10-" + RUN_SALT + "-" + counter.get()).toUpperCase(java.util.Locale.ROOT);
 
         tx.executeWithoutResult(s -> couponService.create(adminUser.getId(), new UpsertCouponRequest(
                 couponCode,
