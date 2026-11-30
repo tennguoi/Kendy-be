@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("integration-free")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
-        properties = "spring.jpa.hibernate.ddl-auto=none")
+        properties = "spring.jpa.hibernate.ddl-auto=create")
 @ActiveProfiles("test")
 @DisplayName("Full application context nạp được trên H2 (không Docker)")
 class ApplicationContextBootSmokeTest {
