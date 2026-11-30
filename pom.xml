@@ -509,6 +509,16 @@
 								<include>**/*IT.java</include>
 							</includes>
 							<groups>integration</groups>
+							<!-- EncryptedCredentialAttributeConverter là JPA @Converter (Hibernate tự new,
+							     không phải Spring bean) nên KHÔNG đọc được Spring property — chỉ đọc system
+							     property credential.encryption.key hoặc env CREDENTIAL_ENCRYPTION_KEY.
+							     Profile "integration" không rơi vào dev-fallback (chỉ cho dev/local/test),
+							     nên nếu không cấp key thì mọi *IT fail khi Jenkins không set env var.
+							     Cấp key TEST CỐ ĐỊNH tại đây (không phải secret thật) — cố định là cần
+							     vì container PostgreSQL được withReuse(true) giữa các lần chạy. -->
+							<systemPropertyVariables>
+								<credential.encryption.key>1BZektPnCRUvCIl2i+858x6Kd1AvJcplETzHgAoFt/8=</credential.encryption.key>
+							</systemPropertyVariables>
 						</configuration>
 					</plugin>
 				</plugins>

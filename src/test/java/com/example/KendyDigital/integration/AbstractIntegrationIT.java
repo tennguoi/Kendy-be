@@ -28,6 +28,19 @@ import com.example.KendyDigital.testsupport.annotation.IntegrationTest;
 @Testcontainers
 public abstract class AbstractIntegrationIT {
 
+    static {
+        // EncryptedCredentialAttributeConverter là JPA @Converter (Hibernate tự new, không
+        // phải Spring bean) — chỉ đọc system property credential.encryption.key hoặc env
+        // CREDENTIAL_ENCRYPTION_KEY, không đọc được Spring property. Profile "integration"
+        // không rơi vào dev-fallback của converter (chỉ cho dev/local/test), nên khi chạy IT
+        // trực tiếp từ IDE (không qua -Pintegration để nhận key từ pom) cần cấp key TEST
+        // tại đây, trước khi Spring context / Hibernate khởi tạo converter.
+        if (System.getProperty("credential.encryption.key") == null) {
+            System.setProperty("credential.encryption.key",
+                    "1BZektPnCRUvCIl2i+858x6Kd1AvJcplETzHgAoFt/8=");
+        }
+    }
+
     @org.testcontainers.junit.jupiter.Container
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES =
