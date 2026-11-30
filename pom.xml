@@ -37,9 +37,11 @@
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- ⚠️ Boot 4 KHÔNG quản version của Testcontainers/REST Assured trong parent BOM
 		     (khác Boot 3) — phải khai báo thủ công. 1.21.4 = bản 1.x cuối (ổn định với
-		     spring-boot-testcontainers); 5.5.7 = bản 5.x cuối của REST Assured. -->
+		     spring-boot-testcontainers); REST Assured phải dùng 6.x+: 5.5.7 bị lỗi đóng
+		     gói (bytecode compile cho Groovy 4 org.codehaus.groovy nhưng pom kéo Groovy 5
+		     org.apache.groovy) → NPE Class.isAssignableFrom khi gọi request. -->
 		<testcontainers.version>1.21.4</testcontainers.version>
-		<rest-assured.version>5.5.7</rest-assured.version>
+		<rest-assured.version>6.3.0</rest-assured.version>
 		<!-- -DskipUTs=true : bỏ qua unit/slice test (Surefire) nhưng vẫn chạy *IT (Failsafe) -->
 		<skipUTs>false</skipUTs>
 		<!-- Gate coverage JaCoCo: MẶC ĐỊNH TẮT. Bật khi muốn chặn build: mvn verify -Djacoco.check.skip=false

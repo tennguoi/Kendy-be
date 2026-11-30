@@ -3,9 +3,9 @@ package com.example.KendyDigital.integration;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import com.example.KendyDigital.testsupport.annotation.IntegrationTest;
 
@@ -17,16 +17,33 @@ import com.example.KendyDigital.testsupport.annotation.IntegrationTest;
  * <ul>
  *   <li>Flyway bật → migration V1–V11 chạy thật trên PostgreSQL (trái tim của tầng này).</li>
  *   <li>{@code ddl-auto=validate} → Hibernate chỉ kiểm tra schema, không tự tạo.</li>
- *   <li>Datasource/Redis inject tự động qua {@code @ServiceConnection}.</li>
  *   <li>Tag {@code integration} (kế thừa từ {@link IntegrationTest}) để Failsafe chọn đúng tầng.</li>
  * </ul>
  *
- * <p>Chạy bằng: {@code mvn verify -Pintegration} (cần Docker — Jenkins/local có Docker).
- * {@code withReuse(true)} giúp tái dùng container giữa các lần chạy local.</p>
+ * <p><b>⚠️ Singleton container pattern — KHÔNG dùng {@code @Testcontainers/@Container}.</b>
+ * Extension của Testcontainers stop container tĩnh sau MỖI class test; khi Spring context
+ * được cache và tái dùng giữa các class, datasource vẫn trỏ container đã chết của class đầu
+ * → Hikari "connection refused" và timeout hàng loạt ở các class sau (JobQueueServiceIT,
+ * SePayWebhookIT...). Vì vậy container được start MỘT LẦN trong static block và sống suốt
+ * JVM; connection được cấp qua {@code @DynamicPropertySource} (chạy lúc tạo context, trước
+ * khi bean nào cần DB). Ryuk tự dọn container khi JVM kết thúc.</p>
+ *
+ * <p><b>Redis:</b> app đọc cấu hình qua {@code app.redis.*} (RedisAutoConfig), KHÔNG đọc
+ * {@code spring.data.redis.*} — nên cũ dùng {@code @ServiceConnection(name = "redis")} thực
+ * tế không có tác dụng (Redis trong IT luôn trỏ localhost:6379). Ở đây nối thẳng
+ * {@code app.redis.host/port} vào container. Mọi Redis op trong app đều có fallback
+ * in-memory khi Redis chết (SecurityCounters...) nên wiring này an toàn.</p>
+ *
+ * <p>Chạy bằng: {@code mvn verify -Pintegration} (cần Docker — Jenkins/local có Docker).</p>
  */
 @IntegrationTest
-@Testcontainers
 public abstract class AbstractIntegrationIT {
+
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    static final GenericContainer<?> REDIS =
+            new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
+                    .withExposedPorts(6379);
 
     static {
         // EncryptedCredentialAttributeConverter là JPA @Converter (Hibernate tự new, không
@@ -39,18 +56,17 @@ public abstract class AbstractIntegrationIT {
             System.setProperty("credential.encryption.key",
                     "1BZektPnCRUvCIl2i+858x6Kd1AvJcplETzHgAoFt/8=");
         }
+
+        POSTGRES.start();
+        REDIS.start();
     }
 
-    @org.testcontainers.junit.jupiter.Container
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:17-alpine")
-                    .withReuse(true);
-
-    @org.testcontainers.junit.jupiter.Container
-    @ServiceConnection(name = "redis")
-    static final GenericContainer<?> REDIS =
-            new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
-                    .withExposedPorts(6379)
-                    .withReuse(true);
+    @DynamicPropertySource
+    static void registerContainerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("app.redis.host", REDIS::getHost);
+        registry.add("app.redis.port", () -> REDIS.getMappedPort(6379));
+    }
 }

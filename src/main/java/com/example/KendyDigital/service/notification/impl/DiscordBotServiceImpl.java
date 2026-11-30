@@ -87,7 +87,8 @@ public class DiscordBotServiceImpl extends ListenerAdapter implements DiscordBot
     @PostConstruct
     public void init() {
         if (botToken == null || botToken.isBlank()) {
-            log.warn("[DiscordBot] Không tìm thấy Bot Token (app.discord.bot-token). Bỏ qua khởi động Discord Bot.");
+            log.warn("[DiscordBot] Không tìm thấy Bot Token — cần biến môi trường DISCORD_BOT_TOKEN "
+                    + "(property app.discord.bot-token) trong .env. Bỏ qua khởi động Discord Bot.");
             return;
         }
 
