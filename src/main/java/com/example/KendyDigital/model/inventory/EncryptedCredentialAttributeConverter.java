@@ -22,6 +22,10 @@ import org.slf4j.LoggerFactory;
  *
  * Key Management:
  * - Requires CREDENTIAL_ENCRYPTION_KEY environment variable or credential.encryption.key system property
+ * - Key from .env file: DotenvEnvironmentPostProcessor pushes each .env entry into
+ *   system properties with the exact name in the file (e.g. CREDENTIAL_ENCRYPTION_KEY) —
+ *   read in step 2b, because this converter is instantiated by Hibernate (not a Spring
+ *   bean) so it cannot see the dotenvProperties property source
  * - Optional development fallback for local testing only
  * - Clear error messages when configuration is missing or invalid
  *
@@ -38,10 +42,9 @@ public class EncryptedCredentialAttributeConverter implements AttributeConverter
     private static final int IV_LENGTH = 12;
     private static final int TAG_LENGTH_BITS = 128;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private final byte[] key;
+    private volatile byte[] key = resolveKey();
 
     public EncryptedCredentialAttributeConverter() {
-        this.key = resolveKey();
     }
 
     @Override
@@ -104,9 +107,11 @@ public class EncryptedCredentialAttributeConverter implements AttributeConverter
      * Resolve the encryption key from configuration.
      *
      * Resolution order:
-     * 1. CREDENTIAL_ENCRYPTION_KEY environment variable
-     * 2. APP_CREDENTIAL_ENCRYPTION_KEY environment variable (backward compatibility)
-     * 3. credential.encryption.key system property
+     * 1. credential.encryption.key system property
+     * 2. CREDENTIAL_ENCRYPTION_KEY environment variable
+     * 2b. CREDENTIAL_ENCRYPTION_KEY / APP_CREDENTIAL_ENCRYPTION_KEY system properties
+     *     (loaded from .env by DotenvEnvironmentPostProcessor)
+     * 3. APP_CREDENTIAL_ENCRYPTION_KEY environment variable (backward compatibility)
      * 4. Optional development fallback (only in non-production)
      *
      * @return The resolved encryption key bytes
@@ -115,16 +120,36 @@ public class EncryptedCredentialAttributeConverter implements AttributeConverter
 
 private static byte[] resolveKey() {
 
+    // 0. Test escape hatch: ép kịch bản "không có key nào" kể cả khi máy dev có
+    //    CREDENTIAL_ENCRYPTION_KEY trong biến môi trường. Cần thiết vì env var là
+    //    bất biến trong JVM — System.clearProperty() không xóa được nó, nên test
+    //    missing-key sẽ không hermetic nếu không có công tắc này.
+    boolean ignoreEnv = "true".equalsIgnoreCase(
+            System.getProperty("credential.encryption.ignore-env"));
+
     // 1. Read system property
     String configured = System.getProperty("credential.encryption.key");
 
     // 2. Read environment variable
-    if (configured == null || configured.isBlank()) {
+    if (!ignoreEnv && (configured == null || configured.isBlank())) {
         configured = System.getenv("CREDENTIAL_ENCRYPTION_KEY");
     }
 
+    // 2b. .env (dotenv): DotenvEnvironmentPostProcessor đẩy từng dòng .env vào system
+    //     properties với TÊN GỐC trong file — ví dụ CREDENTIAL_ENCRYPTION_KEY — chứ
+    //     KHÔNG phải credential.encryption.key. Converter được Hibernate tự new (không
+    //     phải Spring bean) nên không đọc được property source dotenvProperties; phải
+    //     đọc lại qua System.getProperty với đúng tên trong .env. Bỏ qua khi
+    //     ignore-env=true để test missing-key giữ được tính hermetic.
+    if (!ignoreEnv && (configured == null || configured.isBlank())) {
+        configured = firstNonBlank(
+                System.getProperty("CREDENTIAL_ENCRYPTION_KEY"),
+                System.getProperty("APP_CREDENTIAL_ENCRYPTION_KEY")
+        );
+    }
+
     // 3. Backward compatibility
-    if (configured == null || configured.isBlank()) {
+    if (!ignoreEnv && (configured == null || configured.isBlank())) {
         configured = System.getenv("APP_CREDENTIAL_ENCRYPTION_KEY");
     }
 
@@ -133,6 +158,7 @@ private static byte[] resolveKey() {
 
         String activeProfiles = firstNonBlank(
                 System.getProperty("spring.profiles.active"),
+                System.getProperty("SPRING_PROFILES_ACTIVE"), // .env qua dotenv
                 System.getenv("SPRING_PROFILES_ACTIVE")
         );
 

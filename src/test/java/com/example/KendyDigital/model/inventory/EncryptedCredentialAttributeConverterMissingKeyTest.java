@@ -39,9 +39,16 @@ class EncryptedCredentialAttributeConverterMissingKeyTest {
     @Test
     void missingKeyThrowsExceptionWhenNoProfilesActive() {
         // Given/When/Then
+        // Lưu ý hermetic: ignore-env=true chặn env CREDENTIAL_ENCRYPTION_KEY trên máy dev
+        // (System.clearProperty KHÔNG xóa được env var — chỉ xóa system property).
         assertThrows(IllegalStateException.class, () -> {
             new EncryptedCredentialAttributeConverter();
-        });
+        }, () -> "Converter phải fail khi thiếu key — state lúc fail: "
+                + "key=" + System.getProperty("credential.encryption.key")
+                + ", ignoreEnv=" + System.getProperty("credential.encryption.ignore-env")
+                + ", profilesProp=" + System.getProperty("spring.profiles.active")
+                + ", profilesEnv=" + System.getenv("SPRING_PROFILES_ACTIVE")
+                + ", keyEnv=" + System.getenv("CREDENTIAL_ENCRYPTION_KEY"));
     }
 
     @Test

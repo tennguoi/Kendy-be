@@ -544,6 +544,24 @@
 				</plugins>
 			</build>
 		</profile>
+
+		<!-- Cờ chuẩn -DskipTests phải hoạt động bình thường: surefire bị gắn chặt
+		     <skipTests>${skipUTs}</skipTests> nên CLI -DskipTests không còn tác dụng
+		     (config POM đè user property). Profile này tự kích hoạt khi có -DskipTests
+		     và bật skipUTs → cả hai cờ cùng sống:
+		     - mvn package -DskipTests        → skip UT (stage Build của Jenkins)
+		     - mvn verify -Pintegration -DskipUTs → skip UT, vẫn chạy IT -->
+		<profile>
+			<id>skip-tests-implies-skip-uts</id>
+			<activation>
+				<property>
+					<name>skipTests</name>
+				</property>
+			</activation>
+			<properties>
+				<skipUTs>true</skipUTs>
+			</properties>
+		</profile>
 	</profiles>
 
 </project>
