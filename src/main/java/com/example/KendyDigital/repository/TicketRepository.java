@@ -1,32 +1,60 @@
 package com.example.KendyDigital.repository;
 
+import com.example.KendyDigital.model.ticket.Ticket;
+import com.example.KendyDigital.model.ticket.TicketCategory;
+import com.example.KendyDigital.model.ticket.TicketPriority;
+import com.example.KendyDigital.model.ticket.TicketStatus;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
-
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.example.KendyDigital.model.*;
+public interface TicketRepository extends JpaRepository<Ticket, Long>, JpaSpecificationExecutor<Ticket> {
+    @Override
+    @EntityGraph(attributePaths = {"user", "order", "depositRequest"})
+    Page<Ticket> findAll(Specification<Ticket> spec, Pageable pageable);
 
-import jakarta.persistence.LockModeType;
+    @Override
+    @EntityGraph(attributePaths = {"user", "order", "depositRequest"})
+    List<Ticket> findAll(Specification<Ticket> spec);
 
-public interface TicketRepository extends JpaRepository<Ticket, Long> {
     boolean existsByTicketCode(String ticketCode);
 
-    Optional<Ticket> findByTicketCode(String ticketCode);
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where t.publicId = :publicId")
+    Optional<Ticket> findByPublicId(@Param("publicId") UUID publicId);
 
-    List<Ticket> findAllByUser_IdOrderByCreatedAtDesc(Long userId, Pageable pageable);
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where t.ticketCode = :ticketCode")
+    Optional<Ticket> findByTicketCode(@Param("ticketCode") String ticketCode);
 
-    List<Ticket> findAllByUser_IdAndStatusOrderByCreatedAtDesc(Long userId, TicketStatus status, Pageable pageable);
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where u.id = :userId order by t.createdAt desc")
+    List<Ticket> findAllByUser_IdOrderByCreatedAtDesc(@Param("userId") Long userId, Pageable pageable);
 
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where u.publicId = :publicId order by t.createdAt desc")
+    List<Ticket> findAllByUser_PublicIdOrderByCreatedAtDesc(@Param("publicId") UUID publicId, Pageable pageable);
+
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where u.id = :userId and t.status = :status order by t.createdAt desc")
+    List<Ticket> findAllByUser_IdAndStatusOrderByCreatedAtDesc(@Param("userId") Long userId, @Param("status") TicketStatus status, Pageable pageable);
+
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where t.assignedAdmin is null order by t.createdAt desc")
+    List<Ticket> findAllByAssignedAdminIsNullOrderByCreatedAtDesc(Pageable pageable);
+
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where t.assignedAdmin.id = :adminId order by t.createdAt desc")
+    List<Ticket> findAllByAssignedAdmin_IdOrderByCreatedAtDesc(@Param("adminId") Long adminId, Pageable pageable);
+
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d order by t.createdAt desc")
     List<Ticket> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
-    List<Ticket> findAllByStatusOrderByCreatedAtDesc(TicketStatus status, Pageable pageable);
-
-
+    @Query("select t from Ticket t join fetch t.user u left join fetch t.order o left join fetch t.depositRequest d where t.status = :status order by t.createdAt desc")
+    List<Ticket> findAllByStatusOrderByCreatedAtDesc(@Param("status") TicketStatus status, Pageable pageable);
     long countByStatus(TicketStatus status);
 
     long countByUser_Id(Long userId);

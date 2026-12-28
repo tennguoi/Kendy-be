@@ -28,7 +28,53 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
+		<jackson.version>2.21.4</jackson.version>
+		<jackson3.version>3.1.4</jackson3.version>
+		<netty.version>4.2.15.Final</netty.version>
+		<postgresql.version>42.7.12</postgresql.version>
+		<tomcat.version>11.0.22</tomcat.version>
+		<!-- Test hạ tầng -->
+		<jacoco.version>0.8.13</jacoco.version>
+		<!-- ⚠️ Boot 4 KHÔNG quản version của Testcontainers/REST Assured trong parent BOM
+		     (khác Boot 3) — phải khai báo thủ công. 1.21.4 = bản 1.x cuối (ổn định với
+		     spring-boot-testcontainers); REST Assured phải dùng 6.x+: 5.5.7 bị lỗi đóng
+		     gói (bytecode compile cho Groovy 4 org.codehaus.groovy nhưng pom kéo Groovy 5
+		     org.apache.groovy) → NPE Class.isAssignableFrom khi gọi request. -->
+		<testcontainers.version>1.21.4</testcontainers.version>
+		<rest-assured.version>6.3.0</rest-assured.version>
+		<!-- -DskipUTs=true : bỏ qua unit/slice test (Surefire) nhưng vẫn chạy *IT (Failsafe) -->
+		<skipUTs>false</skipUTs>
+		<!-- Gate coverage JaCoCo: MẶC ĐỊNH TẮT. Bật khi muốn chặn build: mvn verify -Djacoco.check.skip=false
+		     (Lưu ý: cờ cũ jacoco.check.enabled có semantics ĐẢO NGƯỢC — đã bỏ.) -->
+		<jacoco.check.skip>true</jacoco.check.skip>
+		<jacoco.min.line>0.60</jacoco.min.line>
+		<jacoco.min.branch>0.55</jacoco.min.branch>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>io.netty</groupId>
+				<artifactId>netty-bom</artifactId>
+				<version>${netty.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>tools.jackson</groupId>
+				<artifactId>jackson-bom</artifactId>
+				<version>${jackson3.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>com.fasterxml.jackson</groupId>
+				<artifactId>jackson-bom</artifactId>
+				<version>${jackson.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -44,10 +90,6 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-rest</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-json</artifactId>
 		</dependency>
 		<dependency>
@@ -55,12 +97,46 @@
 			<artifactId>jackson-databind</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>com.cloudinary</groupId>
+			<artifactId>cloudinary-http44</artifactId>
+			<version>1.39.0</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.cdimascio</groupId>
+			<artifactId>dotenv-java</artifactId>
+			<version>3.2.0</version>
+		</dependency>
+<dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>2.14.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>1.11.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-jdbc</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>3.5.3</version>
+		</dependency>
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>javase</artifactId>
+			<version>3.5.3</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -76,35 +152,63 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-session-data-redis</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-session-jdbc</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+<dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webservices</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>2.9.1</version>
+        </dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webservices</artifactId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-websocket</artifactId>
+			<groupId>net.dv8tion</groupId>
+			<artifactId>JDA</artifactId>
+			<version>5.2.1</version>
+			<exclusions>
+				<exclusion>
+					<groupId>club.minnced</groupId>
+					<artifactId>opus-java</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.0.0</version>
+		</dependency>
+		<!-- GeoLite2 (MaxMind) for IP country/ASN enrichment; database files are optional at runtime. -->
+		<dependency>
+			<groupId>com.maxmind.geoip2</groupId>
+			<artifactId>geoip2</artifactId>
+			<version>4.2.1</version>
 		</dependency>
 
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-devtools</artifactId>
-			<scope>runtime</scope>
-			<optional>true</optional>
-		</dependency>
+<dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-docker-compose</artifactId>
@@ -117,6 +221,21 @@
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<!-- Boot 4: FlywayAutoConfiguration nằm trong module spring-boot-flyway (đi kèm starter).
+		     Thiếu starter này thì spring.flyway.enabled=true vô hiệu — V1–V11 không bao giờ chạy
+		     và các *IT (ddl-auto=validate + Testcontainers) sẽ không có schema. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
 			<scope>test</scope>
@@ -125,6 +244,12 @@
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
+		</dependency>
+		<!-- Apache POI for Excel (XLSX) export -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.2.3</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -139,11 +264,6 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-redis-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-rest-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -173,16 +293,6 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-session-data-redis-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-session-jdbc-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation-test</artifactId>
 			<scope>test</scope>
 		</dependency>
@@ -201,10 +311,122 @@
 			<artifactId>spring-boot-starter-websocket-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- ===== Test tầng INTEGRATION: Testcontainers (PostgreSQL + Redis thật, chạy Flyway V1–V11) ===== -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>${testcontainers.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>postgresql</artifactId>
+			<version>${testcontainers.version}</version>
+			<scope>test</scope>
+		</dependency>
+
+		<!-- ===== Test tầng E2E: REST Assured ===== -->
+		<dependency>
+			<groupId>io.rest-assured</groupId>
+			<artifactId>rest-assured</artifactId>
+			<version>${rest-assured.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
 		<plugins>
+			<!-- Cho phép -DskipUTs=true bỏ qua unit/slice khi chạy verify -Pintegration -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<skipTests>${skipUTs}</skipTests>
+				</configuration>
+			</plugin>
+			<!-- JaCoCo: luôn đo coverage; gate (check) MẶC ĐỊNH TẮT — bật bằng -Djacoco.check.skip=false -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals><goal>prepare-agent</goal></goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals><goal>report</goal></goals>
+					</execution>
+					<execution>
+						<id>check</id>
+						<phase>verify</phase>
+						<goals><goal>check</goal></goals>
+						<configuration>
+							<skip>${jacoco.check.skip}</skip>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${jacoco.min.line}</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>${jacoco.min.branch}</minimum>
+										</limit>
+									</limits>
+								</rule>
+								<!-- Gate riêng 80% cho package tiền/xác thực -->
+								<rule>
+									<element>PACKAGE</element>
+									<includes>
+										<include>com.example.KendyDigital.service.wallet</include>
+										<include>com.example.KendyDigital.service.wallet.impl</include>
+										<include>com.example.KendyDigital.service.checkout</include>
+										<include>com.example.KendyDigital.service.checkout.impl</include>
+										<include>com.example.KendyDigital.service.deposit</include>
+										<include>com.example.KendyDigital.service.deposit.impl</include>
+										<include>com.example.KendyDigital.service.auth</include>
+										<include>com.example.KendyDigital.service.auth.impl</include>
+									</includes>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.80</minimum>
+										</limit>
+									</limits>
+				</rule>
+								</rules>
+							<excludes>
+								<exclude>**/config/**</exclude>
+								<exclude>**/dto/**</exclude>
+								<exclude>**/model/**</exclude>
+								<exclude>**/*Application*</exclude>
+								<exclude>**/springdoc/**</exclude>
+								<!-- Repository interfaces: Spring Data sinh ra tự động, không cần test -->
+								<exclude>**/repository/**</exclude>
+								<!-- Scheduled jobs: khó unit-test; đã có integration test -->
+								<exclude>**/job/**</exclude>
+								<!-- Security filter/handler boilerplate (OAuth2 handlers, filters đã test qua IT) -->
+								<exclude>**/security/OAuth2Authentication*</exclude>
+								<exclude>**/security/AuthenticatedUser*</exclude>
+							</excludes>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
@@ -257,5 +479,89 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- mvn verify -Pintegration : chạy *IT trên Testcontainers (cần Docker — Jenkins/local có Docker) -->
+		<profile>
+			<id>integration</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/*IT.java</include>
+							</includes>
+							<groups>integration</groups>
+							<!-- EncryptedCredentialAttributeConverter là JPA @Converter (Hibernate tự new,
+							     không phải Spring bean) nên KHÔNG đọc được Spring property — chỉ đọc system
+							     property credential.encryption.key hoặc env CREDENTIAL_ENCRYPTION_KEY.
+							     Profile "integration" không rơi vào dev-fallback (chỉ cho dev/local/test),
+							     nên nếu không cấp key thì mọi *IT fail khi Jenkins không set env var.
+							     Cấp key TEST CỐ ĐỊNH tại đây (không phải secret thật) — cố định là cần
+							     vì container PostgreSQL được withReuse(true) giữa các lần chạy. -->
+							<systemPropertyVariables>
+								<credential.encryption.key>1BZektPnCRUvCIl2i+858x6Kd1AvJcplETzHgAoFt/8=</credential.encryption.key>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<!-- mvn verify -Pe2e : chạy *E2E bằng REST Assured, trỏ tới server có sẵn qua E2E_BASE_URL -->
+		<profile>
+			<id>e2e</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/*E2E.java</include>
+							</includes>
+							<groups>e2e</groups>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+		<!-- Cờ chuẩn -DskipTests phải hoạt động bình thường: surefire bị gắn chặt
+		     <skipTests>${skipUTs}</skipTests> nên CLI -DskipTests không còn tác dụng
+		     (config POM đè user property). Profile này tự kích hoạt khi có -DskipTests
+		     và bật skipUTs → cả hai cờ cùng sống:
+		     - mvn package -DskipTests        → skip UT (stage Build của Jenkins)
+		     - mvn verify -Pintegration -DskipUTs → skip UT, vẫn chạy IT -->
+		<profile>
+			<id>skip-tests-implies-skip-uts</id>
+			<activation>
+				<property>
+					<name>skipTests</name>
+				</property>
+			</activation>
+			<properties>
+				<skipUTs>true</skipUTs>
+			</properties>
+		</profile>
+	</profiles>
 
 </project>
